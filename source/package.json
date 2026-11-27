@@ -1,0 +1,33 @@
+{
+  "name": "sofdev-notes",
+  "productName": "SofDev Notes",
+  "version": "1.2.0",
+  "description": "Notes for BYU-Idaho lessons",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "marked": "15.0.4",
+    "dompurify": "3.2.3",
+    "mermaid": "11.4.1"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "files": [
+      "main.js",
+      "server.js",
+      "index.html",
+      "package.json",
+      "node_modules/marked/**",
+      "node_modules/dompurify/**",
+      "node_modules/mermaid/dist/mermaid.min.js",
+      "node_modules/mermaid/package.json"
+    ],
+    "win": { "target": "nsis" }
+  }
+}

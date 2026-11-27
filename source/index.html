@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SofDev Notes</title>
+<script src="/marked.js"></script>
+<script src="/purify.js"></script>
+<script src="/mermaid.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --line:#e1e4e8; --text:#1f2328; --muted:#656d76; --accent:#1d6fb8; --hit:#ffe58a; --code:#f3f4f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,sans-serif; color:var(--text); background:var(--bg); height:100vh; display:flex; }
+  aside { width:300px; overflow:hidden; flex-shrink:0; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  header { padding:12px; border-bottom:1px solid var(--line); }
+  h1.app { font-size:16px; margin:0 0 8px; }
+  input, textarea, select { font:inherit; }
+  input[type=search] { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; }
+  .row { display:flex; gap:6px; margin-top:6px; align-items:center; }
+  button { font:inherit; font-size:13px; padding:5px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  button:hover { background:#eef2f6; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #tree { overflow:auto; flex:1; padding:6px 0; }
+  .folder > .name { padding:6px 12px; font-weight:600; cursor:pointer; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+  .folder > .name > span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .file { overflow-wrap:anywhere; }
+  .folder > .name:hover, .file:hover { background:#f0f3f6; }
+  .folder.closed .files { display:none; }
+  .file { padding:5px 12px 5px 30px; cursor:pointer; font-size:14px; }
+  .file.active { background:#dbeafe; }
+  .tools { font-weight:400; white-space:nowrap; flex-shrink:0; }
+  .tools span { margin-left:4px; padding:1px 3px; border-radius:4px; font-size:14px; opacity:.6; }
+  .tools span:hover { opacity:1; background:#e3e8ee; }
+  .tools span:hover { color:var(--accent); }
+  main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #bar { padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #title { font-weight:600; flex:1; min-width:150px; }
+  #status { color:var(--muted); font-size:13px; }
+  #content { flex:1; overflow:auto; padding:20px; }
+  #mdbar { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px; }
+  #mdbar button { padding:4px 9px; min-width:34px; }
+  .split { display:flex; gap:14px; height:calc(100% - 40px); }
+  .split > * { flex:1; min-width:0; }
+  #editor { height:100%; font-family:Consolas,monospace; font-size:14px; line-height:1.55; padding:16px; border:1px solid var(--line); border-radius:8px; resize:none; }
+  .split .md { overflow:auto; }
+  .md { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:20px 28px; line-height:1.65; font-size:15px; min-height:100%; }
+  .md h1, .md h2 { border-bottom:1px solid var(--line); padding-bottom:.3em; }
+  .md code { background:var(--code); padding:2px 5px; border-radius:4px; font-family:Consolas,monospace; font-size:.9em; }
+  .md pre { background:var(--code); padding:12px 14px; border-radius:6px; overflow:auto; }
+  .md pre code { background:none; padding:0; }
+  .md blockquote { margin:0; padding:0 1em; color:var(--muted); border-left:4px solid var(--line); }
+  .md table { border-collapse:collapse; }
+  .md th, .md td { border:1px solid var(--line); padding:6px 12px; }
+  .md th { background:var(--code); }
+  .md img { max-width:100%; }
+  .md a { color:var(--accent); }
+  .md li:has(> input[type=checkbox]) { list-style:none; margin-left:-1.3em; }
+  mark { background:var(--hit); }
+  mark.current { background:orange; }
+  .result { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:10px; cursor:pointer; }
+  .result:hover { border-color:var(--accent); }
+  .result .path { font-weight:600; }
+  .result .hit { font-family:Consolas,monospace; font-size:13px; color:var(--muted); margin-top:4px; }
+  .empty { color:var(--muted); text-align:center; margin-top:60px; }
+  .hidden { display:none !important; }
+  .diagram { position:relative; border:1px solid var(--line); border-radius:8px; padding:14px; margin:1em 0; text-align:center; overflow:auto; background:#fff; }
+  .diagram svg { max-width:100%; height:auto; }
+  .diagram .dtools { position:absolute; top:6px; right:6px; display:flex; gap:4px; opacity:0; transition:opacity .15s; }
+  .diagram:hover .dtools { opacity:1; }
+  .diagram .dtools button { padding:2px 7px; font-size:12px; }
+  .diagram.err { text-align:left; border-color:#e5534b; background:#fff5f5; color:#b42318; font-family:Consolas,monospace; font-size:13px; white-space:pre-wrap; }
+  #mdbar select { font-size:13px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  #zoom { position:fixed; inset:0; background:#fff; z-index:50; overflow:hidden; cursor:grab; }
+  #zoom.drag { cursor:grabbing; }
+  #zoom .stage { position:absolute; left:0; top:0; transform-origin:0 0; }
+  #zoom .ztools { position:absolute; top:12px; right:12px; display:flex; gap:6px; z-index:1; }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <div class="row" style="margin:0 0 8px;justify-content:space-between"><h1 class="app" style="margin:0">📚 SofDev Notes</h1><button class="primary" onclick="newFolder()">+ New Folder</button></div>
+    <input type="search" id="q" placeholder="Search topics in all notes…">
+    <select id="scope" title="Search in" style="width:100%;margin-top:6px;padding:5px;border:1px solid var(--line);border-radius:6px"><option value="">Search in: All folders</option></select>
+  </header>
+  <div id="tree"></div>
+</aside>
+<main>
+  <div id="bar">
+    <span id="title">Select a file</span>
+    <span id="fileTools" class="hidden">
+      <input type="search" id="find" placeholder="Find in this file…" style="width:180px;padding:5px 8px;border:1px solid var(--line);border-radius:6px">
+      <span id="findCount" style="font-size:13px;color:var(--muted)"></span>
+      <button id="editBtn" onclick="toggleEdit()">Edit</button>
+      <button onclick="renameFile()">Rename</button>
+      <button onclick="deleteFile()">Delete</button>
+    </span>
+    <span id="status"></span>
+  </div>
+  <div id="content"><div class="empty">Create a folder (e.g. "Week 01"), add a file, and start writing your notes.<br>Notes support <b>Markdown</b>.</div></div>
+</main>
+
+<div id="dlg" class="hidden" style="position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center">
+  <form id="dlgForm" style="background:#fff;padding:18px;border-radius:10px;width:360px;max-width:90vw">
+    <div id="dlgMsg" style="margin-bottom:8px;font-weight:600"></div>
+    <input id="dlgIn" style="width:100%;padding:7px;border:1px solid var(--line);border-radius:6px">
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="dlgCancel">Cancel</button><button class="primary">OK</button></div>
+  </form>
+</div>
+
+<script>
+let data = [], cur = null, editing = false, text = '', saveTimer, findIdx = 0;
+let closed = {}; try { closed = JSON.parse(localStorage.getItem('closed') || '{}'); } catch {}
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const enc = encodeURIComponent;
+const md = s => DOMPurify.sanitize(marked.parse(s, { gfm:true, breaks:true }));
+// ---------- Mermaid diagrams ----------
+mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'default', flowchart:{ htmlLabels:false } });
+const svgCache = new Map(); let mmSeq = 0;
+const DIAGRAMS = {
+  'Flowchart': 'flowchart TD\n  A[Start] --> B{Is it working?}\n  B -- Yes --> C[Great!]\n  B -- No --> D[Debug]\n  D --> B',
+  'Flowchart (left→right)': 'flowchart LR\n  A[Input] --> B(Process) --> C[(Database)]\n  B --> D[/Output/]',
+  'Sequence': 'sequenceDiagram\n  participant U as User\n  participant S as Server\n  U->>S: Request\n  S-->>U: Response',
+  'Class': 'classDiagram\n  class Animal {\n    +String name\n    +speak()\n  }\n  class Dog\n  Animal <|-- Dog',
+  'Entity Relationship (ERD)': 'erDiagram\n  STUDENT ||--o{ ENROLLMENT : has\n  COURSE ||--o{ ENROLLMENT : includes\n  INSTRUCTOR ||--|{ COURSE : teaches\n  STUDENT {\n    int student_id PK\n    string name\n    string email\n  }\n  COURSE {\n    int course_id PK\n    string title\n    int instructor_id FK\n  }\n  ENROLLMENT {\n    int student_id FK\n    int course_id FK\n    string grade\n  }\n  INSTRUCTOR {\n    int instructor_id PK\n    string name\n  }',
+  'ERD (simple)': 'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER ||--|{ ORDER_ITEM : contains\n  PRODUCT ||--o{ ORDER_ITEM : "is in"',
+  'State': 'stateDiagram-v2\n  [*] --> Draft\n  Draft --> Review\n  Review --> Done\n  Done --> [*]',
+  'Gantt': 'gantt\n  title Project Plan\n  dateFormat YYYY-MM-DD\n  section Phase 1\n  Design :a1, 2026-01-01, 7d\n  Build  :after a1, 14d',
+  'Pie': 'pie title Time spent\n  "Coding" : 50\n  "Debugging" : 35\n  "Meetings" : 15',
+  'Mind map': 'mindmap\n  root((Topic))\n    Idea A\n      Detail\n    Idea B',
+};
+function insertDiagram(sel) {
+  const code = DIAGRAMS[sel.value]; sel.value = ''; if (!code) return;
+  const e = $('editor'); e.focus();
+  const before = e.value.slice(0, e.selectionStart);
+  const pre = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
+  document.execCommand('insertText', false, pre + '```mermaid\n' + code + '\n```\n');
+  e.dispatchEvent(new Event('input'));
+}
+async function renderDiagrams(root) {
+  const blocks = [...root.querySelectorAll('pre > code.language-mermaid')];
+  for (const c of blocks) {
+    const code = c.textContent.trim(), pre = c.parentNode, box = document.createElement('div');
+    box.dataset.code = code;
+    try {
+      let svg = svgCache.get(code);
+      if (!svg) { svg = (await mermaid.render('mm' + (++mmSeq), code)).svg; svgCache.set(code, svg); if (svgCache.size > 200) svgCache.delete(svgCache.keys().next().value); }
+      box.className = 'diagram';
+      box.innerHTML = svg + `<div class="dtools"><button title="Full screen (zoom & pan)" data-a="zoom">⛶</button><button title="Copy SVG" data-a="copy">Copy</button><button title="Save as PNG" data-a="png">PNG</button><button title="Save as SVG" data-a="svg">SVG</button></div>`;
+      box.querySelector('.dtools').onclick = ev => { const a = ev.target.dataset.a; if (a) diagramAction(a, box); };
+    } catch (err) {
+      document.querySelectorAll('[id^="dmm"]').forEach(n => n.remove()); // mermaid leaves error nodes behind
+      box.className = 'diagram err';
+      box.textContent = '⚠ Diagram error:\n' + String(err.message || err).trim();
+    }
+    if (pre.parentNode) pre.replaceWith(box);
+  }
+}
+const svgOf = box => box.querySelector('svg');
+function svgText(box) { const s = svgOf(box).cloneNode(true); s.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); return new XMLSerializer().serializeToString(s); }
+const fileBase = () => (cur ? cur.file : 'diagram').replace(/[^\w\- ]+/g, '').trim() || 'diagram';
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+async function diagramAction(a, box) {
+  if (a === 'zoom') return openZoom(box);
+  if (a === 'copy') { await navigator.clipboard.writeText(svgText(box)); $('status').textContent = 'SVG copied ✓'; return; }
+  if (a === 'svg') return download(fileBase() + '.svg', new Blob([svgText(box)], { type:'image/svg+xml' }));
+  if (a === 'png') {
+    const r = svgOf(box).getBoundingClientRect(), vb = svgOf(box).viewBox.baseVal;
+    const w = vb && vb.width ? vb.width : r.width, h = vb && vb.height ? vb.height : r.height, scale = 2;
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = w * scale; cv.height = h * scale;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob(b => download(fileBase() + '.png', b), 'image/png');
+    };
+    img.onerror = () => alert('Could not export PNG for this diagram — try SVG instead.');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText(box));
+  }
+}
+function openZoom(box) {
+  const z = document.createElement('div'); z.id = 'zoom';
+  z.innerHTML = `<div class="ztools"><button data-z="in">＋</button><button data-z="out">－</button><button data-z="fit">Fit</button><button data-z="close">✕ Close</button></div><div class="stage">${svgOf(box).outerHTML}</div>`;
+  document.body.appendChild(z);
+  const st = z.querySelector('.stage'), sv = st.querySelector('svg');
+  sv.style.maxWidth = 'none';
+  let k = 1, x = 0, y = 0;
+  const apply = () => st.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+  const fit = () => {
+    const vb = sv.viewBox.baseVal, w = vb.width || sv.getBBox().width, h = vb.height || sv.getBBox().height;
+    sv.setAttribute('width', w); sv.setAttribute('height', h);
+    k = Math.min((innerWidth - 40) / w, (innerHeight - 80) / h); x = (innerWidth - w * k) / 2; y = (innerHeight - h * k) / 2 + 20; apply();
+  };
+  const zoomAt = (f, cx = innerWidth / 2, cy = innerHeight / 2) => { x = cx - (cx - x) * f; y = cy - (cy - y) * f; k *= f; apply(); };
+  const close = () => { z.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  z.querySelector('.ztools').onclick = e => { const a = e.target.dataset.z; if (a === 'in') zoomAt(1.25); if (a === 'out') zoomAt(0.8); if (a === 'fit') fit(); if (a === 'close') close(); };
+  z.onwheel = e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY); };
+  z.onmousedown = e => {
+    if (e.target.closest('.ztools')) return;
+    const sx = e.clientX - x, sy = e.clientY - y; z.classList.add('drag');
+    const mv = m => { x = m.clientX - sx; y = m.clientY - sy; apply(); };
+    const up = () => { z.classList.remove('drag'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  };
+  fit();
+}
+
+const api = async (url, method = 'GET', body) => {
+  const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body: body && JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) { alert(j.error); throw j; } return j;
+};
+
+function ask(msg, val = '') {
+  return new Promise(done => {
+    $('dlgMsg').textContent = msg; $('dlgIn').value = val; $('dlg').classList.remove('hidden'); $('dlgIn').focus(); $('dlgIn').select();
+    const end = v => { $('dlg').classList.add('hidden'); $('dlgForm').onsubmit = $('dlgCancel').onclick = $('dlgIn').onkeydown = null; done(v); };
+    $('dlgForm').onsubmit = e => { e.preventDefault(); end($('dlgIn').value.trim()); };
+    $('dlgCancel').onclick = () => end(null);
+    $('dlgIn').onkeydown = e => { if (e.key === 'Escape') end(null); };
+  });
+}
+
+async function load() {
+  data = await api('/api/tree');
+  const s = $('scope'), v = s.value;
+  s.innerHTML = '<option value="">Search in: All folders</option>' + data.map(f => `<option>${esc(f.name)}</option>`).join('');
+  s.value = data.some(f => f.name === v) ? v : '';
+  $('tree').innerHTML = data.map(f => `
+    <div class="folder ${closed[f.name] ? 'closed' : ''}" data-f="${esc(f.name)}">
+      <div class="name" onclick="toggleFolder(this.parentNode.dataset.f)">
+        <span>${closed[f.name] ? '▸' : '▾'} 📁 ${esc(f.name)}</span>
+        <span class="tools" onclick="event.stopPropagation()">
+          <span title="New file" onclick="newFile(this.closest('.folder').dataset.f)">➕</span>
+          <span title="Rename folder" onclick="renameFolder(this.closest('.folder').dataset.f)">✏️</span>
+          <span title="Delete folder" onclick="deleteFolder(this.closest('.folder').dataset.f)">🗑️</span>
+        </span>
+      </div>
+      <div class="files">${f.files.map(n => `<div class="file ${cur && cur.folder===f.name && cur.file===n ? 'active':''}" data-n="${esc(n)}" onclick="openFile(this.closest('.folder').dataset.f, this.dataset.n)">📄 ${esc(n)}</div>`).join('') || '<div class="file" style="color:var(--muted);cursor:default">(empty)</div>'}</div>
+    </div>`).join('') || '<div class="empty" style="margin-top:20px">No folders yet</div>';
+}
+function toggleFolder(f) { closed[f] = !closed[f]; try { localStorage.setItem('closed', JSON.stringify(closed)); } catch {} load(); }
+
+async function openFile(folder, file, fromSearch) {
+  await flush();
+  cur = { folder, file }; editing = false;
+  text = (await api(`/api/file?folder=${enc(folder)}&file=${enc(file)}`)).content;
+  $('title').textContent = `${folder} / ${file}`;
+  $('fileTools').classList.remove('hidden');
+  $('status').textContent = '';
+  const q = $('q').value.trim();
+  $('find').value = fromSearch && q ? q : '';
+  render(); load();
+}
+
+// Highlight matches in rendered HTML text (not inside tags)
+function highlight(root, q) {
+  if (!q) return 0;
+  const re = new RegExp(reEsc(q), 'gi'), nodes = [];
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { re.lastIndex = 0; if (!w.currentNode.parentNode.closest('svg') && re.test(w.currentNode.nodeValue)) nodes.push(w.currentNode); }
+  let n = 0;
+  for (const t of nodes) {
+    const span = document.createElement('span');
+    span.innerHTML = esc(t.nodeValue).replace(new RegExp(reEsc(esc(q)), 'gi'), m => `<mark>${m}</mark>`);
+    n += span.querySelectorAll('mark').length;
+    t.replaceWith(...span.childNodes);
+  }
+  return n;
+}
+
+const TOOLS = [
+  ['H1', '# ', '', 'line'], ['H2', '## ', '', 'line'], ['H3', '### ', '', 'line'],
+  ['<b>B</b>', '**', '**'], ['<i>I</i>', '*', '*'], ['<s>S</s>', '~~', '~~'],
+  ['• List', '- ', '', 'line'], ['1. List', '1. ', '', 'line'], ['☑ Task', '- [ ] ', '', 'line'],
+  ['❝ Quote', '> ', '', 'line'], ['`code`', '`', '`'], ['Code block', '```\n', '\n```'],
+  ['🔗 Link', '[', '](https://)'], ['Table', '\n| Column 1 | Column 2 |\n| --- | --- |\n| ', ' |  |\n'], ['― Line', '\n---\n', ''],
+];
+function wrap(i) {
+  const [, a, b, mode] = TOOLS[i], e = $('editor');
+  let s = e.selectionStart, t = e.selectionEnd;
+  if (mode === 'line') { s = e.value.lastIndexOf('\n', s - 1) + 1; e.setSelectionRange(s, t); }
+  const sel = e.value.slice(s, t);
+  const ins = mode === 'line' ? (sel || '').split('\n').map(l => a + l).join('\n') : a + sel + b;
+  e.focus(); document.execCommand('insertText', false, ins);
+  if (!sel && mode !== 'line') e.setSelectionRange(s + a.length, s + a.length);
+  e.dispatchEvent(new Event('input'));
+}
+
+function render() {
+  $('editBtn').textContent = editing ? 'Done' : 'Edit';
+  if (editing) {
+    $('findCount').textContent = '';
+    $('content').innerHTML = `<div id="mdbar">${TOOLS.map((t, i) => `<button title="${esc(t[1].trim() || t[0])}" onclick="wrap(${i})">${t[0]}</button>`).join('')}
+      <select title="Insert a flowchart / ER diagram (Mermaid)" onchange="insertDiagram(this)"><option value="">📊 Insert diagram…</option>${Object.keys(DIAGRAMS).map(k => `<option>${esc(k)}</option>`).join('')}</select></div>
+      <div class="split"><textarea id="editor" spellcheck="true" placeholder="Write in Markdown…  e.g.  # Title,  **bold**,  - list"></textarea><div class="md" id="preview"></div></div>`;
+    const e = $('editor'); e.value = text; e.focus();
+    let prevTimer, prevSeq = 0;
+    const preview = async () => {
+      const my = ++prevSeq, tmp = document.createElement('div');
+      tmp.innerHTML = md(text); await renderDiagrams(tmp);
+      if (my !== prevSeq || !$('preview')) return; // a newer edit superseded this one
+      const p = $('preview'), top = p.scrollTop; p.replaceChildren(...tmp.childNodes); p.scrollTop = top;
+    };
+    preview();
+    e.oninput = () => { text = e.value; clearTimeout(prevTimer); prevTimer = setTimeout(preview, 300); $('status').textContent = 'Saving…'; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600); };
+    e.onkeydown = ev => {
+      if (ev.key === 'Tab') { ev.preventDefault(); document.execCommand('insertText', false, '  '); }
+      if (ev.ctrlKey && ev.key === 'b') { ev.preventDefault(); wrap(3); }
+      if (ev.ctrlKey && ev.key === 'i') { ev.preventDefault(); wrap(4); }
+    };
+    e.onscroll = () => { const p = $('preview'); p.scrollTop = e.scrollTop / Math.max(1, e.scrollHeight - e.clientHeight) * (p.scrollHeight - p.clientHeight); };
+    return;
+  }
+  $('content').innerHTML = `<div class="md" id="view">${text.trim() ? md(text) : '<p style="color:var(--muted)">(empty — click Edit to start writing)</p>'}</div>`;
+  // Clickable task checkboxes
+  $('view').querySelectorAll('input[type=checkbox]').forEach((c, i) => { c.disabled = false; c.onchange = () => toggleTask(i); });
+  const view = $('view');
+  renderDiagrams(view).then(() => { if (view.isConnected) finishView(view); });
+}
+function finishView(view) {
+  const n = highlight(view, $('find').value.trim());
+  $('findCount').textContent = $('find').value.trim() ? `${n} match${n === 1 ? '' : 'es'}` : '';
+  findIdx = 0;
+  const m = view.querySelector('mark');
+  if (m) { m.classList.add('current'); m.scrollIntoView({ block:'center' }); }
+}
+async function toggleTask(i) {
+  let k = 0;
+  text = text.replace(/^(\s*[-*+] \[)([ xX])(\])/gm, (all, a, x, b) => k++ === i ? a + (x === ' ' ? 'x' : ' ') + b : all);
+  await api('/api/file', 'PUT', { ...cur, content: text });
+}
+
+$('find').oninput = () => { if (editing) editing = false; render(); };
+$('find').onkeydown = e => {
+  if (e.key !== 'Enter') return;
+  const marks = document.querySelectorAll('#view mark'); if (!marks.length) return;
+  marks[findIdx].classList.remove('current');
+  findIdx = (findIdx + (e.shiftKey ? -1 : 1) + marks.length) % marks.length;
+  marks[findIdx].classList.add('current'); marks[findIdx].scrollIntoView({ block:'center' });
+};
+
+async function flush() {
+  clearTimeout(saveTimer);
+  if (!cur || !editing) return;
+  await api('/api/file', 'PUT', { ...cur, content: text });
+  $('status').textContent = 'Saved ✓';
+}
+async function toggleEdit() { await flush(); editing = !editing; render(); }
+
+let searchTimer;
+$('q').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 250); };
+$('scope').onchange = runSearch;
+async function runSearch() {
+  const q = $('q').value.trim();
+  if (!q) { if (cur) render(); else $('content').innerHTML = '<div class="empty">Select a file</div>'; return; }
+  await flush();
+  const res = await api(`/api/search?q=${enc(q)}&folder=${enc($('scope').value)}`);
+  const re = new RegExp(reEsc(esc(q)), 'gi');
+  $('title').textContent = `Search: "${q}" — ${res.length} file(s)` + ($('scope').value ? ` in ${$('scope').value}` : '');
+  $('fileTools').classList.add('hidden'); cur = null; editing = false;
+  $('content').innerHTML = res.map(r => `
+    <div class="result" data-f="${esc(r.folder)}" data-n="${esc(r.file)}" onclick="openFile(this.dataset.f, this.dataset.n, 1)">
+      <div class="path">📁 ${esc(r.folder)} / 📄 ${esc(r.file).replace(re, m => `<mark>${m}</mark>`)}</div>
+      ${r.hits.map(h => `<div class="hit">line ${h.line}: ${esc(h.text.slice(0, 200)).replace(re, m => `<mark>${m}</mark>`)}</div>`).join('')}
+    </div>`).join('') || '<div class="empty">No matches</div>';
+}
+
+const clean = n => n.replace(/[<>:"/\\|?*]/g, '').trim();
+async function newFolder() { const n = await ask('Folder name (e.g. W01 - Intro):'); if (n) { await api('/api/folder', 'POST', { name:n }); delete closed[clean(n)]; load(); } }
+async function newFile(folder) { const n = await ask('File name (e.g. Lesson 1 - Variables):'); if (n) { await api('/api/file', 'POST', { folder, name:n }); delete closed[folder]; await openFile(folder, clean(n)); editing = true; render(); } }
+async function renameFolder(f) { const n = await ask('New folder name:', f); if (n && n !== f) { await api('/api/rename', 'POST', { folder:f, name:n }); if (cur && cur.folder === f) { cur.folder = clean(n); $('title').textContent = `${cur.folder} / ${cur.file}`; } load(); } }
+async function deleteFolder(f) { if (confirm(`Delete folder "${f}" and ALL its files?`)) { await api(`/api/folder?folder=${enc(f)}`, 'DELETE'); if (cur && cur.folder === f) location.reload(); load(); } }
+async function renameFile() { await flush(); const n = await ask('New file name:', cur.file); if (n && n !== cur.file) { await api('/api/rename', 'POST', { ...cur, name:n }); openFile(cur.folder, clean(n)); } }
+async function deleteFile() { if (confirm(`Delete "${cur.file}"?`)) { await api(`/api/file?folder=${enc(cur.folder)}&file=${enc(cur.file)}`, 'DELETE'); location.reload(); } }
+window.onbeforeunload = () => { if (editing) flush(); };
+load();
+</script>
+</body>
+</html>
