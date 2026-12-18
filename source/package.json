@@ -1,7 +1,7 @@
 {
   "name": "sofdev-notes",
   "productName": "SofDev Notes",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Notes for BYU-Idaho lessons",
   "main": "main.js",
   "scripts": {

@@ -228,7 +228,8 @@ async function load() {
   const s = $('scope'), v = s.value;
   s.innerHTML = '<option value="">Search in: All folders</option>' + data.map(f => `<option>${esc(f.name)}</option>`).join('');
   s.value = data.some(f => f.name === v) ? v : '';
-  $('tree').innerHTML = data.map(f => `
+  const shown = s.value ? data.filter(f => f.name === s.value) : data; // dropdown also filters the sidebar
+  $('tree').innerHTML = shown.map(f => `
     <div class="folder ${closed[f.name] ? 'closed' : ''}" data-f="${esc(f.name)}">
       <div class="name" onclick="toggleFolder(this.parentNode.dataset.f)">
         <span>${closed[f.name] ? '▸' : '▾'} 📁 ${esc(f.name)}</span>
@@ -352,7 +353,7 @@ async function toggleEdit() { await flush(); editing = !editing; render(); }
 
 let searchTimer;
 $('q').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 250); };
-$('scope').onchange = runSearch;
+$('scope').onchange = () => { load(); if ($('q').value.trim()) runSearch(); };
 async function runSearch() {
   const q = $('q').value.trim();
   if (!q) { if (cur) render(); else $('content').innerHTML = '<div class="empty">Select a file</div>'; return; }
