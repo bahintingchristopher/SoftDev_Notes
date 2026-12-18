@@ -1,0 +1,4 @@
+# Installers / archives: share via GitHub Releases instead
+*.exe
+*.zip
+*.blockmap
